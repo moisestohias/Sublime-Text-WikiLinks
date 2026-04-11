@@ -24,6 +24,16 @@ And other [[Idea-Name]]
 [[project/documentation]]
 ```
 
+#### Link Formats
+
+The plugin supports several link formats:
+
+1. **Basic links**: `[[filename]]` - Searches for files with common extensions
+2. **Relative paths**: `[[main/Adjectives]]`, `[[English/main/Adjectives]]` - Paths relative to current file or workspace
+3. **Explicit extensions**: `[[Adjectives.md]]`, `[[notes.txt]]` - Files with specific extensions
+4. **Fragment identifiers**: `[[Adjectives#Section-one]]` - Links to specific sections
+5. **Combined**: `[[main/Adjectives.md#Grammar-Rules]]` - Path, extension, and section
+
 ### Navigation Methods
 
 1. **Hover Preview**: Simply hover your mouse over any wiki link to see a preview popup showing the first 15 lines of the target file
@@ -33,10 +43,20 @@ And other [[Idea-Name]]
 ### File Resolution
 
 The plugin searches for files in this order:
-1. Exact filename match in current directory
-2. Filename with common extensions (.txt, .md, .py, .html, .css, .js)
-3. Recursive search through all workspace folders
-4. If no file is found, creates a new file (defaults to .md extension)
+1. **Relative to current file**: If the link contains a path (e.g., `[[main/Adjectives]]`), it first tries relative to the current file's directory
+2. **Exact filename match in workspace**: Searches all workspace folders for the exact path
+3. **Filename with common extensions**: If no extension is specified, tries `.txt`, `.md`, `.py`, `.html`, `.css`, `.js`
+4. **Recursive search**: For simple filenames (no path), recursively searches all workspace folders
+5. **File creation**: If no file is found, creates a new file (defaults to `.md` extension if none specified)
+
+### Fragment/Section Navigation
+
+When using fragment identifiers (e.g., `[[document#section-name]]`):
+- The plugin searches for markdown headers matching the fragment name
+- Supports headers at any level (`#`, `##`, `###`, etc.)
+- Also matches plain text lines that exactly match the fragment
+- Handles hyphens and underscores as word separators (e.g., `section-name` matches `Section Name`)
+- When creating a new file with a fragment, it automatically adds a markdown header
 
 ### Examples
 
@@ -44,6 +64,8 @@ The plugin searches for files in this order:
 This is a link to [[my-project-notes]].
 You can also link to [[subfolder/specific-file]].
 Links without extensions [[todo]] will search for todo.txt, todo.md, etc.
+Links with extensions [[notes.md]] will open that exact file.
+Fragment links [[document#section-name]] navigate to specific sections.
 ```
 
 ## Installation
@@ -98,10 +120,20 @@ Links without extensions [[todo]] will search for todo.txt, todo.md, etc.
 ```
 project/
 ├── index.md          # Contains [[notes]] and [[todo]]
-├── notes.md          # Contains [[project/details]]
+├── notes.md          # Contains [[project/details]] and [[main/Adjectives#Grammar]]
 ├── todo.txt
+├── main/
+│   └── Adjectives.md # Contains ## Grammar section
 └── project/
     └── details.md
 ```
 
 With this structure, all wiki links will resolve correctly and you can navigate between files seamlessly.
+
+### Supported Link Patterns
+
+- `[[notes]]` → searches for notes.txt, notes.md, etc.
+- `[[project/details]]` → relative path from workspace or current file
+- `[[main/Adjectives.md]]` → explicit extension
+- `[[main/Adjectives#Grammar]]` → navigates to ## Grammar section
+- `[[Adjectives#section-name]]` → searches workspace and navigates to section
