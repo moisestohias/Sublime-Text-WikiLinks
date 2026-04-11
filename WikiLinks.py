@@ -173,39 +173,68 @@ class WikiLinkListener(sublime_plugin.EventListener):
 
         # Check if file_name has an extension
         has_extension = '.' in os.path.basename(file_name)
-        
+
         # Determine extensions to try
         if has_extension:
-            # File already has an extension, try as-is
             extensions = ['']
         else:
-            # No extension, try with common extensions
             extensions = ['.txt', '.md', '', '.py', '.html', '.css', '.js']
 
-        # Try to resolve relative path from current file's directory first
+        is_path_like = '/' in file_name or '\\' in file_name
+
+        # 1. Try relative to current file's directory first
         current_file = view.file_name()
         if current_file:
             current_dir = os.path.dirname(current_file)
             for ext in extensions:
                 path = os.path.join(current_dir, file_name + ext)
                 if os.path.isfile(path):
+                    print("WikiLinks: Found (1-relative): {}".format(path))
                     return path
 
-        # Try in workspace folders
+        # 2. Try direct join in workspace folders
         for folder in folders:
             for ext in extensions:
-                # Try direct join (for relative paths like "main/Adjectives")
                 path = os.path.join(folder, file_name + ext)
                 if os.path.isfile(path):
+                    print("WikiLinks: Found (2-direct): {}".format(path))
                     return path
 
-                # Try recursive search (for bare filenames without path)
-                if '/' not in file_name and '\\' not in file_name:
-                    for root, _, files in os.walk(folder):
-                        for file in files:
-                            if file == file_name + ext:
-                                return os.path.join(root, file)
+        # 3. For path-like links, walk each workspace folder ONCE,
+        #    then check every file against all candidate suffix targets
+        if is_path_like:
+            target = file_name.replace('\\', '/').lstrip('/')
+            for folder in folders:
+                # Pre-compute candidates: target + each ext
+                candidates = set()
+                for ext in extensions:
+                    candidates.add(target + ext)
 
+                for root, _, files in os.walk(folder):
+                    for f in files:
+                        full = os.path.join(root, f)
+                        rel = os.path.relpath(full, folder).replace('\\', '/')
+                        # Exact match
+                        if rel in candidates:
+                            print("WikiLinks: Found (3-exact): {}".format(full))
+                            return full
+                        # Suffix match: e.g. "MyMe/Languages/English/main/Adjectives.md" ends with "English/main/Adjectives.md"
+                        for candidate in candidates:
+                            if rel.endswith('/' + candidate) or rel == candidate:
+                                print("WikiLinks: Found (3-suffix): {}".format(full))
+                                return full
+
+        # 4. For bare filenames (no path), do a full recursive search
+        if not is_path_like:
+            for folder in folders:
+                for ext in extensions:
+                    for root, _, files in os.walk(folder):
+                        for f in files:
+                            if f == file_name + ext:
+                                return os.path.join(root, f)
+
+        print("WikiLinks: NOT FOUND. file_name='{}' is_path={} folders={} current={}".format(
+            file_name, is_path_like, folders, current_file))
         return None
     
     def _navigate_to_file(self, view, file_name, fragment=None):
@@ -244,27 +273,34 @@ class WikiLinkListener(sublime_plugin.EventListener):
         """Get the path to create a new file."""
         window = view.window()
         folders = window.folders() if window else []
-        
+
         # If file_name contains a path, resolve it
         if '/' in file_name or '\\' in file_name:
             # Relative path from current file's directory
             current_file = view.file_name()
             if current_file:
                 current_dir = os.path.dirname(current_file)
-                return os.path.join(current_dir, file_name)
+                result = os.path.join(current_dir, file_name)
             elif folders:
-                return os.path.join(folders[0], file_name)
-        
-        # No path info, use first workspace folder or current file's directory
-        if folders:
-            return os.path.join(folders[0], file_name)
-        else:
-            current_file = view.file_name()
-            if current_file:
-                return os.path.join(os.path.dirname(current_file), file_name)
+                result = os.path.join(folders[0], file_name)
             else:
                 sublime.error_message("Cannot create file '{}': No workspace folder".format(file_name))
                 return None
+        else:
+            # No path info, use first workspace folder or current file's directory
+            if folders:
+                result = os.path.join(folders[0], file_name)
+            else:
+                current_file = view.file_name()
+                if current_file:
+                    result = os.path.join(os.path.dirname(current_file), file_name)
+                else:
+                    sublime.error_message("Cannot create file '{}': No workspace folder".format(file_name))
+                    return None
+
+        # Ensure parent directories exist
+        os.makedirs(os.path.dirname(result), exist_ok=True)
+        return result
     
     def _navigate_to_fragment(self, view, fragment):
         """Navigate to a fragment (section) in the file."""
