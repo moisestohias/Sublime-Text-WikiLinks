@@ -45,10 +45,12 @@ class WikiLinkListener(sublime_plugin.EventListener):
         match = re.match(self.WIKI_LINK_PATTERN, text)
         if match:
             link_content = match.group(1)
+            # Ignore optional display text / alias (e.g., [[file|Display Text]] or [[file\|Display Text]])
+            link_content = re.split(r'\\?\|', link_content, maxsplit=1)[0].strip()
             # Check for fragment identifier (e.g., [[file#section]])
             if '#' in link_content:
                 parts = link_content.split('#', 1)
-                return parts[0], parts[1]
+                return parts[0].strip(), parts[1].strip() or None
             return link_content, None
         return text[2:-2], None
     

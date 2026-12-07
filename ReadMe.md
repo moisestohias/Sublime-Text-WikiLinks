@@ -32,7 +32,8 @@ The plugin supports several link formats:
 2. **Relative paths**: `[[main/Adjectives]]`, `[[English/main/Adjectives]]` - Paths relative to current file or workspace
 3. **Explicit extensions**: `[[Adjectives.md]]`, `[[notes.txt]]` - Files with specific extensions
 4. **Fragment identifiers**: `[[Adjectives#Section-one]]` - Links to specific sections
-5. **Combined**: `[[main/Adjectives.md#Grammar-Rules]]` - Path, extension, and section
+5. **Display text / aliases**: `[[Adjectives|custom label]]`, `[[Adjectives#Section-one|custom label]]` - Ignores the display text after `|` (including escaped `\|` in Markdown tables)
+6. **Combined**: `[[main/Adjectives.md#Grammar-Rules|Grammar]]` - Path, extension, section, and display text
 
 ### Navigation Methods
 
@@ -137,3 +138,5 @@ With this structure, all wiki links will resolve correctly and you can navigate 
 - `[[main/Adjectives.md]]` → explicit extension
 - `[[main/Adjectives#Grammar]]` → navigates to ## Grammar section
 - `[[Adjectives#section-name]]` → searches workspace and navigates to section
+- `[[Adjectives|custom display text]]` → opens Adjectives, ignoring the display text after `|`
+- `[[main/Adjectives#Grammar|Grammar rules]]` → navigates to ## Grammar section, ignoring the display text
