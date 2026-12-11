@@ -55,30 +55,39 @@ class WikiLinkListener(sublime_plugin.EventListener):
         return text[2:-2], None
     
     def _show_link_popup(self, view, point, file_name, fragment=None):
-        file_path = self._find_file_in_workspace(view, file_name)
-
-        if file_path and os.path.isfile(file_path):
-            # Get file preview content
-            preview_content = self._get_file_preview(file_path, fragment)
-            display_name = "{}#{}".format(os.path.basename(file_path), fragment) if fragment else os.path.basename(file_path)
-            content = """
-                <div style="margin: 10px;">
-                    <h4 style="margin: 0 0 10px 0;">{}</h4>
-                    <div style="padding: 10px; border-radius: 3px; max-height: 200px; overflow-y: auto; font-family: monospace; white-space: pre-wrap; font-size: 0.9em;">
-                        {}
-                    </div>
-                    <div style="margin-top: 10px; font-size: 0.9em;">CTRL+click to open file</div>
-                </div>
-            """.format(display_name, preview_content)
+        if file_name:
+            file_path = self._find_file_in_workspace(view, file_name)
+            file_exists = bool(file_path and os.path.isfile(file_path))
+            display_base = os.path.basename(file_path) if file_exists else file_name
         else:
-            display_name = "{}#{}".format(file_name, fragment) if fragment else file_name
-            content = """
-                <div style="margin: 10px;">
-                    <h4 style="margin: 0 0 10px 0;">{}</h4>
-                    <div style="color: #999; font-style: italic;">File not found</div>
-                    <div style="margin-top: 10px; font-size: 0.9em;">CTRL+click to create</div>
+            # Internal link ([[#Section]]): target the current document
+            file_path = view.file_name()
+            file_exists = bool(file_path and os.path.isfile(file_path))
+            display_base = os.path.basename(file_path) if file_exists else "current file"
+
+        display_name = "{}#{}".format(display_base, fragment) if fragment else display_base
+
+        if file_exists:
+            preview_content = self._get_file_preview(file_path, fragment)
+            footer = "CTRL+click to open file"
+        elif not file_name:
+            # Unsaved/untitled buffer: preview it directly
+            preview_content = self._get_content_preview(
+                view.substr(sublime.Region(0, view.size())), fragment)
+            footer = "CTRL+click to navigate"
+        else:
+            preview_content = '<div style="color: #999; font-style: italic;">File not found</div>'
+            footer = "CTRL+click to create"
+
+        content = """
+            <div style="margin: 10px;">
+                <h4 style="margin: 0 0 10px 0;">{}</h4>
+                <div style="padding: 10px; border-radius: 3px; max-height: 200px; overflow-y: auto; font-family: monospace; white-space: pre-wrap; font-size: 0.9em;">
+                    {}
                 </div>
-            """.format(display_name)
+                <div style="margin-top: 10px; font-size: 0.9em;">{}</div>
+            </div>
+        """.format(display_name, preview_content, footer)
 
         view.show_popup(
             content,
@@ -91,31 +100,32 @@ class WikiLinkListener(sublime_plugin.EventListener):
     def _get_file_preview(self, file_path, fragment=None):
         try:
             with open(file_path, 'r', encoding='utf-8') as file:
-                content = file.read()
-                
-                # If fragment is specified, try to find the section
-                if fragment:
-                    section_content = self._extract_section(content, fragment)
-                    if section_content:
-                        lines = []
-                        for i, line in enumerate(section_content.split('\n')[:15]):
-                            if i >= 15:
-                                lines.append("...")
-                                break
-                            lines.append(self._escape_html(line))
-                        return "<br>".join(lines) if lines else "<em>Empty section</em>"
-                
-                # Default: read first few lines (max 15)
+                return self._get_content_preview(file.read(), fragment)
+        except Exception as e:
+            return "<em>Error reading file: {}</em>".format(str(e))
+
+    def _get_content_preview(self, content, fragment=None):
+        # If fragment is specified, try to find the section
+        if fragment:
+            section_content = self._extract_section(content, fragment)
+            if section_content:
                 lines = []
-                for i, line in enumerate(content.split('\n')):
+                for i, line in enumerate(section_content.split('\n')[:15]):
                     if i >= 15:
                         lines.append("...")
                         break
                     lines.append(self._escape_html(line))
+                return "<br>".join(lines) if lines else "<em>Empty section</em>"
 
-                return "<br>".join(lines) if lines else "<em>Empty file</em>"
-        except Exception as e:
-            return "<em>Error reading file: {}</em>".format(str(e))
+        # Default: read first few lines (max 15)
+        lines = []
+        for i, line in enumerate(content.split('\n')):
+            if i >= 15:
+                lines.append("...")
+                break
+            lines.append(self._escape_html(line))
+
+        return "<br>".join(lines) if lines else "<em>Empty file</em>"
     
     def _extract_section(self, content, fragment):
         """Extract section content based on fragment identifier."""
@@ -240,6 +250,12 @@ class WikiLinkListener(sublime_plugin.EventListener):
         return None
     
     def _navigate_to_file(self, view, file_name, fragment=None):
+        # Internal link ([[#Section]]): navigate within the current document
+        if not file_name:
+            if fragment:
+                self._navigate_to_fragment(view, fragment)
+            return
+
         window = view.window()
         if not window:
             return

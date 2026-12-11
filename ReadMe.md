@@ -32,8 +32,9 @@ The plugin supports several link formats:
 2. **Relative paths**: `[[main/Adjectives]]`, `[[English/main/Adjectives]]` - Paths relative to current file or workspace
 3. **Explicit extensions**: `[[Adjectives.md]]`, `[[notes.txt]]` - Files with specific extensions
 4. **Fragment identifiers**: `[[Adjectives#Section-one]]` - Links to specific sections
-5. **Display text / aliases**: `[[Adjectives|custom label]]`, `[[Adjectives#Section-one|custom label]]` - Ignores the display text after `|` (including escaped `\|` in Markdown tables)
-6. **Combined**: `[[main/Adjectives.md#Grammar-Rules|Grammar]]` - Path, extension, section, and display text
+5. **Internal links**: `[[#Section-two]]` - Links to a section in the current document (no file title needed)
+6. **Display text / aliases**: `[[Adjectives|custom label]]`, `[[Adjectives#Section-one|custom label]]` - Ignores the display text after `|` (including escaped `\|` in Markdown tables)
+7. **Combined**: `[[main/Adjectives.md#Grammar-Rules|Grammar]]` - Path, extension, section, and display text
 
 ### Navigation Methods
 
@@ -53,6 +54,7 @@ The plugin searches for files in this order:
 ### Fragment/Section Navigation
 
 When using fragment identifiers (e.g., `[[document#section-name]]`):
+- Use `[[#section-name]]` to link to a section in the current document (the filename is omitted)
 - The plugin searches for markdown headers matching the fragment name
 - Supports headers at any level (`#`, `##`, `###`, etc.)
 - Also matches plain text lines that exactly match the fragment
@@ -138,5 +140,6 @@ With this structure, all wiki links will resolve correctly and you can navigate 
 - `[[main/Adjectives.md]]` → explicit extension
 - `[[main/Adjectives#Grammar]]` → navigates to ## Grammar section
 - `[[Adjectives#section-name]]` → searches workspace and navigates to section
+- `[[#section-name]]` → navigates to a section in the current document
 - `[[Adjectives|custom display text]]` → opens Adjectives, ignoring the display text after `|`
 - `[[main/Adjectives#Grammar|Grammar rules]]` → navigates to ## Grammar section, ignoring the display text
